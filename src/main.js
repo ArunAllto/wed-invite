@@ -5,7 +5,7 @@ window.bootstrap = bootstrap;
 
 // Live countdown for the "Big Day" band — targets the wedding date shown
 // in the hero section. Pure vanilla JS; Bootstrap has no countdown component.
-const WEDDING_DATE = new Date("2026-09-12T00:00:00");
+const WEDDING_DATE = new Date("2026-09-13T10:45:00");
 
 function updateCountdown() {
   const daysEl = document.getElementById("cd-days");
@@ -79,35 +79,89 @@ function launchConfetti() {
   setTimeout(() => burst.remove(), 4000);
 }
 
-// Attendance tally. The design has no visible "Guests Confirmed" figure, so
-// nothing is rendered from this any more — the count is still recorded
-// remotely, so the running total can be read straight from the counter
-// service whenever it's wanted.
+// Attendance tally. The count is read on load and the same counter is hit once
+// per device when a guest confirms attendance.
 //
 // A static site has no backend of its own, hence the third-party counter:
 // CountAPI (countapi.xyz) is gone (its domain no longer resolves), and
 // hits.dwyl.com never sends an Access-Control-Allow-Origin header, so
 // browsers block it via CORS even though it works fine from a terminal
 // (curl doesn't enforce CORS — only real browsers do, which is why that
-// failure wasn't visible until it ran in an actual page). This uses
-// abacus.jasoncameron.dev, confirmed to return `access-control-allow-origin: *`.
+// failure wasn't visible until it ran in an actual page). CounterAPI v2 is
+// used here because the previous Abacus host has been retired.
 // Each device only calls /hit once (tracked via a localStorage flag), so
 // re-clicking the same device's button doesn't inflate the total; the
 // confetti + scroll-to-RSVP reaction fires on every click regardless.
-const ATTENDANCE_API = "https://abacus.jasoncameron.dev";
+const ATTENDANCE_API = "https://api.counterapi.dev/v2";
 const ATTENDANCE_NAMESPACE = "arun-aswathy-wedding-2026";
 const ATTENDANCE_KEY = "attendance";
 const ATTENDANCE_COUNTED_FLAG = "weddingAttendanceCounted";
+const ATTENDANCE_LOCAL_COUNT = "weddingAttendanceLocalCount";
+const INITIAL_ATTENDANCE_COUNT = 200;
+const attendanceCountEl = document.getElementById("attendance-count");
+
+function getLocalAttendanceCount() {
+  const count = Number(localStorage.getItem(ATTENDANCE_LOCAL_COUNT));
+  return Number.isFinite(count) && count >= INITIAL_ATTENDANCE_COUNT
+    ? count
+    : INITIAL_ATTENDANCE_COUNT;
+}
+
+function showAttendanceCount(count) {
+  if (attendanceCountEl && Number.isFinite(count)) {
+    attendanceCountEl.textContent = String(count);
+  }
+}
+
+async function loadAttendanceCount() {
+  if (!attendanceCountEl) return;
+
+  showAttendanceCount(getLocalAttendanceCount());
+
+  try {
+    const response = await fetch(`${ATTENDANCE_API}/${ATTENDANCE_NAMESPACE}/${ATTENDANCE_KEY}`, {
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error(`Attendance endpoint responded ${response.status}`);
+
+    const data = await response.json();
+    const count = Number(data.data?.up_count ?? data.value ?? data.count ?? data);
+    if (Number.isFinite(count)) {
+      showAttendanceCount(count);
+      localStorage.setItem(ATTENDANCE_LOCAL_COUNT, String(count));
+    }
+  } catch (err) {
+    console.warn("Could not load attendance count:", err);
+  }
+}
 
 async function recordAttendanceOnce() {
-  if (localStorage.getItem(ATTENDANCE_COUNTED_FLAG)) return;
+  if (localStorage.getItem(ATTENDANCE_COUNTED_FLAG) && localStorage.getItem(ATTENDANCE_LOCAL_COUNT)) {
+    showAttendanceCount(getLocalAttendanceCount());
+    return;
+  }
+
+  const localCount = getLocalAttendanceCount() + 1;
+  localStorage.setItem(ATTENDANCE_LOCAL_COUNT, String(localCount));
+  localStorage.setItem(ATTENDANCE_COUNTED_FLAG, "true");
+  showAttendanceCount(localCount);
+
   try {
-    await fetch(`${ATTENDANCE_API}/hit/${ATTENDANCE_NAMESPACE}/${ATTENDANCE_KEY}`);
-    localStorage.setItem(ATTENDANCE_COUNTED_FLAG, "true");
+    const response = await fetch(`${ATTENDANCE_API}/${ATTENDANCE_NAMESPACE}/${ATTENDANCE_KEY}/up`);
+    if (!response.ok) throw new Error(`Attendance endpoint responded ${response.status}`);
+
+    const data = await response.json();
+    const count = Number(data.data?.up_count ?? data.value ?? data.count ?? data);
+    if (Number.isFinite(count)) {
+      showAttendanceCount(count);
+      localStorage.setItem(ATTENDANCE_LOCAL_COUNT, String(count));
+    }
   } catch (err) {
     console.warn("Could not record attendance:", err);
   }
 }
+
+loadAttendanceCount();
 
 document.querySelectorAll(".js-attendance-btn").forEach((button) => {
   button.addEventListener("click", () => {

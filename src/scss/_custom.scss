@@ -22,6 +22,46 @@
   color: transparent;
 }
 
+.gallery-modal__dialog {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  margin: 0;
+}
+
+#galleryModal .modal-content {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+
+#galleryModal .carousel,
+#galleryModal .carousel-inner,
+#galleryModal .carousel-item {
+  height: 100%;
+}
+
+#galleryModal .carousel-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+#galleryModal .carousel-control-prev,
+#galleryModal .carousel-control-next {
+  z-index: 2;
+  width: 18%;
+  opacity: .95;
+}
+
+#galleryModal .carousel-control-prev-icon,
+#galleryModal .carousel-control-next-icon {
+  width: 3rem;
+  height: 3rem;
+  filter: drop-shadow(0 1px 3px rgba($black, .8));
+}
+
 // Persistent floating controls (music + wishes) pinned bottom-right. These
 // aren't part of the Figma artboard — they're the site's own always-reachable
 // affordances — so they keep their existing treatment.
@@ -75,6 +115,22 @@
   display: flex;
   flex-direction: column;
   gap: .5rem; // 8px
+}
+
+.attendance-count {
+  display: flex;
+  align-items: baseline;
+  gap: .5rem;
+  color: $brown-body;
+  font-family: $font-manrope;
+  font-size: .875rem;
+}
+
+.attendance-count__number {
+  color: $maroon;
+  font-family: $font-gloock;
+  font-size: 2.5rem;
+  line-height: 1;
 }
 
 .rsvp-heading {
@@ -279,7 +335,7 @@
   background: rgba($ivory, .9);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid rgba($gold, .13);
-  padding: 1rem 5rem; // 16px / 80px
+  padding: 0.5rem 5rem; // 16px / 80px
 }
 
 // A sticky bar with a backdrop-filter has to re-blur whatever is passing
@@ -313,7 +369,7 @@
   text-decoration: none;
   white-space: nowrap;
 
-  img { width: 16px; height: 16px; }
+  img {  width: 80px; height: 50px;}
   &:hover { color: $maroon; }
 }
 
@@ -641,19 +697,19 @@ img.fig__l {
 .hl--sky    { --l: 0;       --t: -81;    --w: 1440;    --h: 962; }
 
 // Side framing
-.hl--pillar-l { --l: 40;    --t: 46;     --w: 254;     --h: 468;  --flip: -1; }
-.hl--banana-l { --l: -20;   --t: -110;     --w: 187;     --h: 954;  --flip: -1; }
-.hl--leaves-l { --l: -91;   --t: 723;    --w: 343;     --h: 184;  --flip: -1; }
-.hl--leaves-r { --l: 1168;  --t: 723;    --w: 306;     --h: 164; }
+.hl--pillar-l { --l: 40;    --t: 46;     --w: 254;     --h: 468;  --flip: -1; left:0; z-index: 6; }
+.hl--banana-l { --l: auto;   --t: -110;     --w: 187;     --h: 954;  --flip: -1;left:-40px; }
+.hl--leaves-l { --l: -91;   --t: 723;    --w: 343;     --h: 184;  --flip: -1;left:0; }
+.hl--leaves-r { --l: auto;  --t: 723;    --w: 306;     --h: 164; right:0; }
 .hl--flower-a { --l: 489;   --t: 96;     --w: 73;      --h: 56; }
 .hl--flower-b { --l: 1338;  --t: 174;    --w: 73;      --h: 56; }
-.hl--pillar-r { --l: 1219;  --t: 273;    --w: 221;     --h: 407; }
+.hl--pillar-r { --l: auto;  --t: 123;    --w: 221;     --h: 407; right:-8px; z-index: 6; }
 
 // Temple, peacock, couple and the bloom above them
-.hl--gopuram  { --l: 913;   --t: 86;     --w: 629;     --h: 756; }
+.hl--gopuram  { --l: 913;   --t: 86;     --w: 629;     --h: 756;     z-index: -1;}
 .hl--peacock  { --l: 945;   --t: 468;    --w: 376;     --h: 403;  --flip: -1; }
 .hl--couple   { --l: 65;    --t: 187;    --w: 641;     --h: 711; }
-.hl--glow     { --l: 162;   --t: 111;    --w: 484;     --h: 415; filter:blur(14em) }
+.hl--glow     { --l: 222;   --t: 111;    --w: 384;     --h: 335; filter:blur(14em) }
 
 // The eight lotuses of the foreground bed, in markup order
 .hl--lotus-1 { --l: 233.64; --t: 703;    --w: 183.836; --h: 208.768; --flip: -1; }
@@ -1069,7 +1125,7 @@ img.fig__l {
 // on the content children instead.
 .countdown-section {
   background-color: $maroon;
-  padding: 5rem 0; // 80px
+  padding: 10rem 0; // 80px
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1089,7 +1145,19 @@ img.fig__l {
 .cd--flower-a    { --l: 274;    --t: 181; --w: 76;      --h: 75; }
 .cd--flower-b    { --l: 29;     --t: 277; --w: 93;      --h: 93; }
 .cd--leaf        { --l: 334.58; --t: 22;  --w: 113.588; --h: 95.754; }
-.countdown-glow  { --l: 1165;   --t: 61;  --w: 302;     --h: 259; }
+.countdown-glow  { --l: 1175;   --t: 41;  --w: 232;     --h: 219; }
+.left-img{
+  left: 0;
+  top: 0;
+--w: 357.37;  --h: 343.5; 
+    translate: 20% 10%;
+}
+.right-img{
+  right: 0;
+  top: 0;
+--w: 342.5;   --h: 385.2;
+    
+}
 
 .countdown-header {
   position: relative;
@@ -1176,7 +1244,19 @@ img.fig__l {
 
 @media (max-width: 991.98px) {
   .countdown-title { font-size: 2.5rem; }
-
+.countdown-glow  { --l: 1175;   --t: 41;  --w: 232;     --h: 219; }
+.left-img{
+  left: 0;
+  top: -10%;
+--w: 457.37;  --h: 433.5; 
+translate: -5% 0%;
+}
+.right-img{
+  right: 0;
+  left: 1%;
+  top: 0;
+--w: 492.5;   --h: 535.2;
+}
   // Below lg the artboard coordinates stop fitting — they are positions on a
   // 1440 canvas, so the medallions land on top of the heading and the counter.
   //
@@ -1236,6 +1316,7 @@ img.fig__l {
   max-width: 1288px;
   margin: 0 auto;
   padding: 0 1.5rem;
+  position: relative;
 }
 
 .story-text {
@@ -1342,7 +1423,7 @@ img.fig__l {
 }
 
 .story-floral--left  { left: 45.139%; transform: scaleX(-1); } // 650 / 1440
-.story-floral--right { left: 74.583%; } // 1074 / 1440
+.story-floral--right { left: 81.583%; } // 1074 / 1440
 
 @media (max-width: 991.98px) {
   .story-inner { flex-direction: column; gap: 2.5rem; }
@@ -1419,7 +1500,7 @@ img.fig__l {
 // stretch its own column and leave the four cards unequal.
 .events-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px; // design grid is 1280 wide: 4x305 + 3x20
   max-width: 1328px; // 1280 content + the 48px gutter below
   margin: 3rem auto 0; // 48px below the header
@@ -1551,12 +1632,14 @@ img.fig__l {
   height: calc(100% + 16px);
   object-fit: cover;
   pointer-events: none;
+  mix-blend-mode: color-burn;
+    opacity: 40%;
 }
 
 .venues-section .sec-header { position: relative; }
 .venues-section .sec-eyebrow { font-size: .75rem; color: $gold-light; } // 12px
 .venues-section .sec-title {
-  font-family: $font-instrument-serif;
+  // font-family: $font-instrument-serif;
   font-size: 4rem; // 64px
   color: $white;
 }
@@ -1671,6 +1754,82 @@ img.fig__l {
 
 @media (min-width: 992px) {
   .gallery-grid { column-count: 4; }  // the design's own four
+}
+
+// Shared hover motion for pointer devices. Touch screens do not receive these
+// states, and reduced-motion users keep the existing static presentation.
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .gallery-grid > button,
+  .event-card,
+  .venue-card,
+  .rsvp-block,
+  .share-block,
+  .song-card,
+  .site-footer__monogram,
+  .countdown-card {
+    transition: transform .28s ease, filter .28s ease, box-shadow .28s ease;
+  }
+
+  .gallery-grid > button:hover,
+  .event-card:hover,
+  .venue-card:hover,
+  .rsvp-block:hover,
+  .share-block:hover,
+  .song-card:hover,
+  .countdown-card:hover {
+    transform: translateY(-6px);
+    filter: drop-shadow(0 14px 18px rgba(42, 35, 33, .15));
+  }
+
+  .gallery-grid > button img,
+  .event-card__image,
+  .venue-card__image,
+  .site-footer__monogram {
+    transition: transform .35s ease, filter .35s ease;
+  }
+
+  .gallery-grid > button:hover img,
+  .event-card:hover .event-card__image,
+  .venue-card:hover .venue-card__image,
+  .site-footer__monogram:hover {
+    transform: scale(1.04);
+    filter: brightness(1.06) saturate(1.08);
+  }
+
+  .site-nav__logo,
+  .site-nav__link,
+  .rsvp-btn,
+  .share-icon,
+  .share-copy,
+  .venue-card__map,
+  .floating-play,
+  #galleryModal .carousel-control-prev,
+  #galleryModal .carousel-control-next,
+  #galleryModal .btn-close {
+    transition: transform .2s ease, filter .2s ease, color .2s ease, background-color .2s ease;
+  }
+
+  .site-nav__logo:hover,
+  .site-nav__link:hover,
+  .rsvp-btn:hover,
+  .share-icon:hover,
+  .share-copy:hover,
+  .venue-card__map:hover,
+  .floating-play:hover,
+  #galleryModal .carousel-control-prev:hover,
+  #galleryModal .carousel-control-next:hover,
+  #galleryModal .btn-close:hover {
+    transform: translateY(-3px) scale(1.03);
+    filter: brightness(1.1);
+  }
+
+  .rsvp-btn:active,
+  .share-icon:active,
+  .share-copy:active,
+  .venue-card__map:active,
+  .floating-play:active {
+    transform: translateY(0) scale(.98);
+  }
 }
 
 // ── Song card ─────────────────────────────────────────────────────────────

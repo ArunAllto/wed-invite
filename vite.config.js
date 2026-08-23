@@ -6,6 +6,9 @@ import { defineConfig } from "vite";
 // retired in favour of Netlify, which also hosts the wishes form's
 // serverless function.
 export default defineConfig({
+  server: {
+    allowedHosts: true,
+  },
   css: {
     preprocessorOptions: {
       scss: {
