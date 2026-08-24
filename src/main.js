@@ -82,86 +82,120 @@ function launchConfetti() {
 // Attendance tally. The count is read on load and the same counter is hit once
 // per device when a guest confirms attendance.
 //
-// A static site has no backend of its own, hence the third-party counter:
-// CountAPI (countapi.xyz) is gone (its domain no longer resolves), and
-// hits.dwyl.com never sends an Access-Control-Allow-Origin header, so
-// browsers block it via CORS even though it works fine from a terminal
-// (curl doesn't enforce CORS — only real browsers do, which is why that
-// failure wasn't visible until it ran in an actual page). CounterAPI v2 is
-// used here because the previous Abacus host has been retired.
-// Each device only calls /hit once (tracked via a localStorage flag), so
-// re-clicking the same device's button doesn't inflate the total; the
-// confetti + scroll-to-RSVP reaction fires on every click regardless.
-const ATTENDANCE_API = "https://api.counterapi.dev/v2";
+// A static site has no backend of its own, hence the third-party counter.
+// Two previous hosts are genuinely gone — CountAPI (countapi.xyz) no longer
+// resolves, and hits.dwyl.com never sends an Access-Control-Allow-Origin
+// header, so browsers block it via CORS even though it answers fine from a
+// terminal (curl doesn't enforce CORS; only real browsers do, which is why
+// that failure wasn't visible until it ran in a page).
+//
+// This is back on Abacus, which is alive and answers with
+// `access-control-allow-origin: *`. CounterAPI was tried in between and does
+// not work for this: v1 is 410 Gone, and v2 answers
+// `{"code":"404","message":"Workspace not found"}` because it only serves
+// workspaces registered through an account — it will not create one on first
+// use the way Abacus does. Both its read and its increment 404, so the count
+// silently fell back to a per-device localStorage number and every visitor
+// saw a private total that nobody else's clicks could move.
+//
+// Abacus splits read from write: /get returns the value without touching it,
+// /hit increments and returns the new one.
+const ATTENDANCE_API = "https://abacus.jasoncameron.dev";
 const ATTENDANCE_NAMESPACE = "arun-aswathy-wedding-2026";
-const ATTENDANCE_KEY = "attendance";
-const ATTENDANCE_COUNTED_FLAG = "weddingAttendanceCounted";
-const ATTENDANCE_LOCAL_COUNT = "weddingAttendanceLocalCount";
-const INITIAL_ATTENDANCE_COUNT = 200;
+// Counting starts from zero on this key. Abacus can only rewrite a counter's
+// value with the admin key it hands out at creation time, and this one was
+// created implicitly by its first /hit, so there is no way to zero the old
+// key in place — a reset means moving to a new one. The two localStorage
+// names below move with it, so devices that confirmed against the old counter
+// are free to confirm once on this one and none of them show a stale total.
+const ATTENDANCE_KEY = "attendance-v2";
+const ATTENDANCE_COUNTED_FLAG = "weddingAttendanceCountedV2";
+const ATTENDANCE_CACHE = "weddingAttendanceCountV2";
+// The remote counter starts at 0 and only ever counts real clicks. This
+// baseline is added on display so the figure reads like a guest list rather
+// than starting from nothing; every real click still moves it by exactly one.
+const ATTENDANCE_BASE = 200;
+// How often the page re-reads the counter, so a guest watching the page sees
+// other people's confirmations arrive without reloading.
+const ATTENDANCE_POLL_MS = 30000;
+
 const attendanceCountEl = document.getElementById("attendance-count");
 
-function getLocalAttendanceCount() {
-  const count = Number(localStorage.getItem(ATTENDANCE_LOCAL_COUNT));
-  return Number.isFinite(count) && count >= INITIAL_ATTENDANCE_COUNT
-    ? count
-    : INITIAL_ATTENDANCE_COUNT;
-}
-
-function showAttendanceCount(count) {
-  if (attendanceCountEl && Number.isFinite(count)) {
-    attendanceCountEl.textContent = String(count);
+function showAttendanceCount(total) {
+  if (attendanceCountEl && Number.isFinite(total)) {
+    attendanceCountEl.textContent = String(total);
   }
 }
 
-async function loadAttendanceCount() {
+function cachedAttendanceTotal() {
+  const cached = Number(localStorage.getItem(ATTENDANCE_CACHE));
+  return Number.isFinite(cached) && cached >= ATTENDANCE_BASE ? cached : ATTENDANCE_BASE;
+}
+
+function rememberAttendanceTotal(total) {
+  localStorage.setItem(ATTENDANCE_CACHE, String(total));
+  showAttendanceCount(total);
+}
+
+// Abacus replies `{"value": n}` to both endpoints.
+async function fetchAttendance(path) {
+  const res = await fetch(`${ATTENDANCE_API}/${path}/${ATTENDANCE_NAMESPACE}/${ATTENDANCE_KEY}`, {
+    cache: "no-store",
+  });
+  // A counter only exists once something has hit it, so until the first guest
+  // confirms, reading it is a 404. That is "nobody yet", not a failure.
+  if (res.status === 404) return ATTENDANCE_BASE;
+  if (!res.ok) throw new Error(`Attendance endpoint responded ${res.status}`);
+  const value = Number((await res.json()).value);
+  if (!Number.isFinite(value)) throw new Error("Attendance endpoint sent no value");
+  return ATTENDANCE_BASE + value;
+}
+
+async function refreshAttendanceCount() {
   if (!attendanceCountEl) return;
-
-  showAttendanceCount(getLocalAttendanceCount());
-
   try {
-    const response = await fetch(`${ATTENDANCE_API}/${ATTENDANCE_NAMESPACE}/${ATTENDANCE_KEY}`, {
-      cache: "no-store",
-    });
-    if (!response.ok) throw new Error(`Attendance endpoint responded ${response.status}`);
-
-    const data = await response.json();
-    const count = Number(data.data?.up_count ?? data.value ?? data.count ?? data);
-    if (Number.isFinite(count)) {
-      showAttendanceCount(count);
-      localStorage.setItem(ATTENDANCE_LOCAL_COUNT, String(count));
-    }
+    rememberAttendanceTotal(await fetchAttendance("get"));
   } catch (err) {
+    // Leave whatever is on screen — the cached figure beats a blank or a zero.
     console.warn("Could not load attendance count:", err);
   }
 }
 
 async function recordAttendanceOnce() {
-  if (localStorage.getItem(ATTENDANCE_COUNTED_FLAG) && localStorage.getItem(ATTENDANCE_LOCAL_COUNT)) {
-    showAttendanceCount(getLocalAttendanceCount());
+  // Already counted on this device: re-reading still shows any clicks other
+  // guests have made since the page loaded.
+  if (localStorage.getItem(ATTENDANCE_COUNTED_FLAG)) {
+    refreshAttendanceCount();
     return;
   }
 
-  const localCount = getLocalAttendanceCount() + 1;
-  localStorage.setItem(ATTENDANCE_LOCAL_COUNT, String(localCount));
   localStorage.setItem(ATTENDANCE_COUNTED_FLAG, "true");
-  showAttendanceCount(localCount);
+  // Move the number straight away so the click feels answered, then let the
+  // server's own figure replace it.
+  showAttendanceCount(cachedAttendanceTotal() + 1);
 
   try {
-    const response = await fetch(`${ATTENDANCE_API}/${ATTENDANCE_NAMESPACE}/${ATTENDANCE_KEY}/up`);
-    if (!response.ok) throw new Error(`Attendance endpoint responded ${response.status}`);
-
-    const data = await response.json();
-    const count = Number(data.data?.up_count ?? data.value ?? data.count ?? data);
-    if (Number.isFinite(count)) {
-      showAttendanceCount(count);
-      localStorage.setItem(ATTENDANCE_LOCAL_COUNT, String(count));
-    }
+    rememberAttendanceTotal(await fetchAttendance("hit"));
   } catch (err) {
     console.warn("Could not record attendance:", err);
   }
 }
 
-loadAttendanceCount();
+if (attendanceCountEl) {
+  showAttendanceCount(cachedAttendanceTotal());
+  refreshAttendanceCount();
+
+  // Polling only while the tab is actually being looked at, and a read on the
+  // way back, so a page left open in a background tab isn't calling out every
+  // 30 seconds for nothing.
+  setInterval(() => {
+    if (document.visibilityState === "visible") refreshAttendanceCount();
+  }, ATTENDANCE_POLL_MS);
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refreshAttendanceCount();
+  });
+}
 
 document.querySelectorAll(".js-attendance-btn").forEach((button) => {
   button.addEventListener("click", () => {
