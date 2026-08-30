@@ -82,22 +82,43 @@ export default async (req) => {
   // nothing a guest types can be interpreted as markup.
   const text = `💌 New wish for Arun & Aswathy\nFrom: ${name}\n\n${message}`;
 
-  let telegramRes;
-  try {
-    telegramRes = await fetch(`${TELEGRAM_API}/bot${token}/sendMessage`, {
+  async function send(toChatId) {
+    const res = await fetch(`${TELEGRAM_API}/bot${token}/sendMessage`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text }),
+      body: JSON.stringify({ chat_id: toChatId, text }),
     });
+    return { res, body: res.ok ? null : await res.json().catch(() => null) };
+  }
+
+  let result;
+  try {
+    result = await send(chatId);
+
+    // Telegram groups get silently upgraded to supergroups by Telegram
+    // itself (e.g. once they cross a member/feature threshold), which
+    // changes the chat's id. When that happens, Telegram rejects the old
+    // id with `migrate_to_chat_id` pointing at the new one. Follow it so
+    // the form keeps working immediately, and log it loudly since
+    // WISHES_CHAT_ID should be updated to the new id to avoid this extra
+    // round trip on every future request.
+    const migratedId = result.body?.parameters?.migrate_to_chat_id;
+    if (!result.res.ok && migratedId) {
+      console.error(
+        `Telegram chat ${chatId} migrated to supergroup ${migratedId}. ` +
+          `Retrying with the new id — update WISHES_CHAT_ID to "${migratedId}" to avoid this on every request.`,
+      );
+      result = await send(migratedId);
+    }
   } catch (err) {
     console.error("Could not reach Telegram:", err);
     return json({ error: "Could not deliver the wish" }, 502);
   }
 
-  if (!telegramRes.ok) {
+  if (!result.res.ok) {
     // Logged server-side only: Telegram's error body names the bot and chat,
     // which guests have no reason to see.
-    console.error("Telegram rejected the message:", telegramRes.status, await telegramRes.text());
+    console.error("Telegram rejected the message:", result.res.status, JSON.stringify(result.body));
     return json({ error: "Could not deliver the wish" }, 502);
   }
 
